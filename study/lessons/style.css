@@ -178,6 +178,7 @@ mark.hit { background: var(--good-soft); color: var(--good); border-radius: 3px;
 .tag { display: inline-block; font: 600 12px/1.6 var(--sans); border-radius: 999px; padding: 0 8px; vertical-align: 2px; margin-left: 4px; }
 .tag-worked-out { color: var(--accent); border: 1px solid var(--accent); }
 .tag-not-on-slides { color: var(--muted); border: 1px dashed var(--muted); }
+.tag-textbook { color: var(--ink); border: 1px solid var(--muted); font-weight: 700; min-width: 1.6em; text-align: center; }
 
 .marks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mark {
@@ -211,6 +212,13 @@ dialog.settings input, dialog.settings select {
   font: 400 17px/1.3 var(--sans); color: var(--ink); background: var(--bg);
   border: 1.5px solid var(--line); border-radius: 8px; padding: 10px; min-height: 46px;
 }
+
+.start-over { border: 0; border-top: 1px solid var(--line); margin: 4px 0 0; padding: 12px 0 0; display: grid; gap: 10px; min-width: 0; }
+.start-over legend { font-weight: 700; padding: 0 8px 0 0; }
+.start-over > *, .start-over label { min-width: 0; }
+.start-over select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.reset-confirm { display: grid; gap: 8px; padding: 12px; background: var(--bad-soft); border-radius: 8px; }
+.btn.warn { color: var(--bad); border-color: var(--bad); }
 
 /* ---------- exam question guide ---------- */
 .guide { margin: 4px 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--plate); border-radius: 0 8px 8px 0; color: #1c2b2d; }

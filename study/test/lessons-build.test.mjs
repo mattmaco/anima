@@ -67,6 +67,17 @@ test("reports missing fields and a bad tag", () => {
   assert.match(errs, /tag/);
 });
 
+test("textbook is a tag for a lesson, a step, a prompt and a point; a lesson's tag is checked too", () => {
+  const lesson = {
+    ...base, tag: "textbook",
+    steps: [{ say: "x", tag: "textbook" }],
+    prompts: [{ ...base.prompts[0], tag: "textbook" }],
+    discuss: [{ id: "d", ask: "Why?", points: [{ text: "Because AP1.", terms: [["AP1"]], tag: "textbook" }] }],
+  };
+  assert.deepEqual(validateLesson(lesson, SVG), []);
+  assert.match(validateLesson({ ...base, tag: "slides" }, SVG).join("\n"), /lesson: unknown tag "slides"/);
+});
+
 test("course: duplicate lesson ids and orders", () => {
   const errs = validateCourse([{ id: "a", order: 1 }, { id: "a", order: 1 }]);
   assert.equal(errs.length, 2);

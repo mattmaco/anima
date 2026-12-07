@@ -1,8 +1,8 @@
 export default {
-  id: "demo", order: 1, title: "Insulin feedback", questions: ["Q1"], source: "General textbook knowledge",
+  id: "demo", order: 1, title: "Insulin feedback", questions: ["Q1"], source: "General textbook knowledge", tag: "textbook",
   states: { knockout: { insulin: { opacity: 0.2 }, down: { opacity: 0.2 } } },
   steps: [
-    { say: "**Blood glucose** rises after a meal.", show: ["blood"] },
+    { say: "**Blood glucose** rises after a meal.", show: ["blood"], tag: "textbook" },
     { say: "**Beta cells** sense the rise.", show: ["beta", "up"], flow: ["up"] },
     { say: "They release **insulin**, which lowers blood glucose.", show: ["down", "insulin"], flow: ["down"] },
     { predict: "No insulin is made. What happens to blood glucose?", terms: [["stays high", "rises"]],

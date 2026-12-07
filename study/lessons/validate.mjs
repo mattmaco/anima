@@ -1,7 +1,7 @@
 // Checks a lesson against its diagram before anything is written.
 import { matchTerms } from "./runtime/match.mjs";
 
-const TAGS = new Set(["worked-out", "not-on-slides"]);
+const TAGS = new Set(["worked-out", "not-on-slides", "textbook"]);
 const PART_LISTS = ["show", "hide", "focus", "flow", "pulse"];
 const REQUIRED = ["id", "order", "title", "questions", "source", "steps", "prompts", "discuss"];
 
@@ -23,7 +23,7 @@ function termErrors(where, terms, ownText, errors) {
 }
 
 function tagError(where, tag, errors) {
-  if (tag !== undefined && !TAGS.has(tag)) errors.push(`${where}: unknown tag "${tag}" (use worked-out or not-on-slides)`);
+  if (tag !== undefined && !TAGS.has(tag)) errors.push(`${where}: unknown tag "${tag}" (use worked-out, not-on-slides or textbook)`);
 }
 
 function stepErrors(step, i, lesson, parts, errors, nested = false) {
@@ -50,6 +50,7 @@ function partErrors(where, step, lesson, parts, errors) {
 export function validateLesson(lesson, svgText) {
   const errors = [];
   for (const key of REQUIRED) if (lesson[key] === undefined) errors.push(`missing field: ${key}`);
+  tagError("lesson", lesson.tag, errors);
   const parts = partsOf(svgText);
 
   const vbw = viewBoxWidth(svgText);
