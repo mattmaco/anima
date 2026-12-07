@@ -16,7 +16,7 @@ Date: 2026-12-07 · Status: approach A chosen in brainstorming; awaiting builder
 - **Approach A**: a lesson engine inside Anima, with the course lessons kept private (chosen over a hand-built page and over a mode in an existing Course Quiz Bank artifact).
 - Look to the existing Body Plan Diagrams and Phytohormone Diagrams pages for design and for how they use the kit's animation ideas.
 
-**Why now:** Test 3 is on Tuesday, 2026-12-08: the day after this design. The test asks for answers that "diagram" and "discuss". With one evening and one morning to study, the build ships in increments and course lessons come before everything public.
+**Why now:** Test 3 is on Tuesday, 2026-12-08. This design was finished on Sunday evening, 2026-12-06, in the student's time zone, so there are three study days: Sunday night, Monday and Tuesday morning. The test asks for answers that "diagram" and "discuss". The build ships in increments, and course lessons come before everything public.
 
 **Success looks like:**
 - The student opens one topic and, in 5–8 minutes, goes from watching the diagram build to typing its key lines from memory.
@@ -114,7 +114,7 @@ Per prompt or discuss item: `due` (date), `lastMark`, `goodDays` (distinct dates
 | Good | Due in 2 days |
 | Easy | Due in 4 days |
 
-If a test date is set, no due date falls after the test day itself, so everything not yet learned is due again on the test morning (my call: with a test tomorrow, the morning review is the only spacing there is). The test date is set to 2026-12-08 for this course. **Learned** = Good or Easy on three different days (the Quiz Bank rule).
+If a test date is set, no due date falls after the test day itself, so everything not yet learned is due again on the test morning (my call: with a test tomorrow, the morning review is the only spacing there is). The test date is set to 2026-12-08 for this course. All dates (due, `goodDays`, "today") use the device's local calendar date, never UTC (my call: the student's evening is already the next day in UTC). Three study days make the three-day "learned" rule reachable before the test. **Learned** = Good or Easy on three different days (the Quiz Bank rule).
 
 ### 6.4 Stats Claude can read
 
