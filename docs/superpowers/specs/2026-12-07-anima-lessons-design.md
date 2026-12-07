@@ -16,7 +16,7 @@ Date: 2026-12-07 · Status: approach A chosen in brainstorming; awaiting builder
 - **Approach A**: a lesson engine inside Anima, with the course lessons kept private (chosen over a hand-built page and over a mode in an existing Course Quiz Bank artifact).
 - Look to the existing Body Plan Diagrams and Phytohormone Diagrams pages for design and for how they use the kit's animation ideas.
 
-**Why now:** Test 3 is close. Assumed within days (stated in brainstorming; not corrected). The test asks for answers that "diagram" and "discuss".
+**Why now:** Test 3 is on Tuesday, 2026-12-08: the day after this design. The test asks for answers that "diagram" and "discuss". With one evening and one morning to study, the build ships in increments and course lessons come before everything public.
 
 **Success looks like:**
 - The student opens one topic and, in 5–8 minutes, goes from watching the diagram build to typing its key lines from memory.
@@ -114,7 +114,7 @@ Per prompt or discuss item: `due` (date), `lastMark`, `goodDays` (distinct dates
 | Good | Due in 2 days |
 | Easy | Due in 4 days |
 
-If a test date is set, no due date falls after the day before the test. **Learned** = Good or Easy on three different days (the Quiz Bank rule).
+If a test date is set, no due date falls after the test day itself, so everything not yet learned is due again on the test morning (my call: with a test tomorrow, the morning review is the only spacing there is). The test date is set to 2026-12-08 for this course. **Learned** = Good or Easy on three different days (the Quiz Bank rule).
 
 ### 6.4 Stats Claude can read
 
@@ -191,12 +191,16 @@ Publishing: the `out/` folder goes to a new private artifact ("BIOL 3050 Diagram
 
 ### 6.8 Rollout
 
-- **Round 1:** engine, public demo lesson, and two BIOL 3050 topics that both ask for a diagram of a model but have different shapes: ABC/ABCE (bars over whorls, mutant spreading) and CLAVATA–WUSCHEL (a feedback loop between two zones). The student uses it; lessons go into `references/study.md`. Confirm in this round that Claude can read the stored stats with the db tools.
-- **Round 2:** the other nine topics, reusing Body Plan drawings where they exist (embryo regions, radial rings, SHR/SCR).
+The test is tomorrow, so course lessons come first and public work waits until after it.
+
+- **Increment 1 (first publish, as fast as possible):** the engine (player, predict, recall, discuss, key-term check, marks, schedule, stats) and two topics with different shapes that both ask for a diagram of a model: ABC/ABCE (bars over whorls, mutant spreading) and CLAVATA–WUSCHEL (a feedback loop between two zones). Published as the private artifact. Confirm that Claude can read the stored stats with the db tools.
+- **Increments 2+ (republished as each lands, no wait for feedback):** the other nine topics. Questions that say "diagram" or "draw" go first: stomatal development (Q34, Q27, Q28), the seedling's two axes (Q6, Q7); then SHR/SCR (Q20), MP/SHR/STM (Q8), the switch to flowering (Q41, Q11), auxin (Q23, Q29, Q30), root hairs and trichomes (Q26, Q35), self-incompatibility and fertilization (Q12), imprinting and endosperm (Q39, Q40), antagonistic pairs and asymmetric divisions (Q25, Q36). Body Plan drawings are reused where they exist (embryo regions, radial rings, SHR/SCR).
+- **After the test:** the public demo lesson, `study/lessons/README.md`, the `references/study.md` lessons section and SKILL.md routing, and the full page-test suite.
 
 ### 6.9 Testing
 
 - Unit: matcher (normalisation, accepted forms, typo tolerance, short symbols exact, ordered sequences with repeats), schedule (intervals, test-date cap, learned rule), lesson validator.
+- Before the first publish: unit tests above, plus one Playwright smoke test (step a lesson, answer, mark, reload and resume, no console errors, 390 px text sizes). The rest of the page suite follows after the test.
 - Page (Playwright, the existing helpers): step through a lesson forward and back; reduced motion; type an answer and see ✓/✗; mark Again and see it return after three prompts; reload and resume; localStorage fallback when `db` is absent; text sizes and no overlaps at 390 px; both themes; no console errors.
 - Look once: one contact sheet of the round's lessons, both themes, phone and laptop widths.
 
@@ -206,4 +210,4 @@ Tween implementation; per-diagram colours within the palette; UI copy wording; e
 
 ## 8. Still open
 
-- The test date. It is a setting with no default, so the build does not depend on it.
+- Nothing blocking. The student may name weak topics to move them up the order.
