@@ -177,6 +177,10 @@ test("the lesson bar stays on one line on a phone, even with the longest count",
     await page.click("[data-next]");
     await page.waitForSelector("[data-answer]");
     assert.match(await page.textContent("[data-step-count]"), /Exam question/);
+    // The exam question says what to cover, and how many points the script has, without the answer.
+    assert.deepEqual(await page.$$eval("[data-guide] li", (els) => els.map((e) => e.textContent.trim())),
+      ["what senses the change", "the signal and what it does", "what kind of loop this is"]);
+    assert.match(await page.textContent("[data-guide]"), /2 points/);
     const r = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
       return { doc: document.documentElement.scrollWidth, note: box("[data-note]").height, home: box("[data-home]").height };

@@ -121,3 +121,12 @@ test("a lesson's rest state must be one of its states", () => {
   assert.ok(errs.some((e) => /rest/.test(e) && /calm/.test(e)), errs.join("\n"));
   assert.deepEqual(validateLesson({ ...base, states: { calm: {} }, rest: "calm" }, SVG), []);
 });
+
+test("an exam question's guide is a list of short cues to cover", () => {
+  const withGuide = (guide) => ({ ...base, discuss: [{ id: "d", ask: "Why?", guide, points: [{ text: "Because AP1.", terms: [["AP1"]] }] }] });
+  assert.deepEqual(validateLesson(withGuide(["which gene", "what it does"]), SVG), []);
+  for (const bad of ["which gene", [], ["which gene", ""], [3]]) {
+    const errs = validateLesson(withGuide(bad), SVG);
+    assert.ok(errs.some((e) => /discuss d/.test(e) && /guide/.test(e)), `${JSON.stringify(bad)}: ${errs.join("; ")}`);
+  }
+});

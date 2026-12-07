@@ -90,6 +90,8 @@ export function validateLesson(lesson, svgText) {
   for (const d of lesson.discuss ?? []) {
     seeId(d.id, "discuss");
     if (!d.ask) errors.push(`discuss ${d.id}: missing ask`);
+    if (d.guide !== undefined && !(Array.isArray(d.guide) && d.guide.length && d.guide.every((g) => typeof g === "string" && g.trim())))
+      errors.push(`discuss ${d.id}: guide must be a list of short cues to cover`);
     if (!Array.isArray(d.points) || !d.points.length) { errors.push(`discuss ${d.id}: no points`); continue; }
     d.points.forEach((pt, i) => {
       // A "not on slides" point is shown for completeness but never scored, so it may carry no terms.

@@ -15,6 +15,7 @@ export default {
   ],
   discuss: [
     { id: "q1", ask: "Explain how insulin keeps blood glucose steady.",
+      guide: ["what senses the change", "the signal and what it does", "what kind of loop this is"],
       points: [
         { text: "Beta cells sense a rise in blood glucose.", terms: [["beta cells"], ["rise"]] },
         { text: "Insulin lowers blood glucose: a negative feedback loop.", terms: [["insulin"], ["negative feedback"]] },

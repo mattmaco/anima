@@ -326,6 +326,8 @@ export function boot({ course, lessons }) {
     panel.innerHTML = `<div class="card">
       ${context ? `<p class="card-context">${esc(context)}</p>` : ""}
       <p class="cue ${kind}">${inline(cue)}${tagHtml(item.tag)}</p>
+      ${kind === "discuss" && item.guide ? `<div class="guide" data-guide><p class="guide-label">Cover these (${item.points.filter((pt) => pt.terms).length} points in the answer script):</p>
+        <ul>${item.guide.map((g) => `<li>${inline(g)}</li>`).join("")}</ul></div>` : ""}
       <label class="sr" for="ans">Your answer</label>
       <textarea id="ans" rows="${kind === "discuss" ? 7 : 2}" data-answer placeholder="${kind === "discuss" ? "Write your answer. Ctrl+Enter checks it." : "Type your answer, then press Enter"}"></textarea>
       <p class="dictate-preview" data-dictate-preview aria-live="polite"></p>
