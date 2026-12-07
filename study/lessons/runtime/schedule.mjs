@@ -21,7 +21,8 @@ export function applyMark(state, mark, today, testDate = null) {
   const first = next.lastDay !== today;
   if (first) {
     let due = addDays(today, STEP[mark]);
-    if (testDate && today <= testDate && due > testDate) due = testDate;
+    // Before the test, nothing is due after test morning; on the day itself a mark clears the item.
+    if (testDate && today < testDate && due > testDate) due = testDate;
     next.due = due;
     if ((mark === "good" || mark === "easy") && !next.goodDays.includes(today)) next.goodDays.push(today);
   }

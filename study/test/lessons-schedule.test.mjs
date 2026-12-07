@@ -14,6 +14,12 @@ test("never due after the test date", () => {
   assert.equal(applyMark(emptyState(), "easy", "2026-12-06", "2026-12-08").due, "2026-12-08");
 });
 
+test("a mark made on the test day itself leaves the item off today's due list", () => {
+  const s = applyMark(emptyState(), "good", "2026-12-08", "2026-12-08");
+  assert.equal(s.due, "2026-12-10");
+  assert.equal(isDue(s, "2026-12-08"), false);
+});
+
 test("no cap once the test date has passed", () => {
   assert.equal(applyMark(emptyState(), "good", "2026-12-10", "2026-12-08").due, "2026-12-12");
 });

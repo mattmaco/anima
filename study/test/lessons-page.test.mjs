@@ -248,3 +248,34 @@ test("home shows how complete each topic is, and the course overall", { skip: !p
     server.close();
   }
 });
+
+test("saving settings closes the dialog even when the db never answers", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-hang-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    // A db that arrives but never answers a read or a write.
+    await page.addInitScript(() => {
+      const never = () => new Promise(() => {});
+      const ref = () => ({ get: never, set: never });
+      const db = { doc: ref, collection: () => ({ doc: ref, add: never, get: never }) };
+      window.claude = { use: (name) => Promise.resolve(name === "db" ? db : null) };
+    });
+    await page.goto(url);
+    await page.click("[data-settings]");
+    await page.fill('dialog input[name="testDate"]', "2099-01-05");
+    await page.click('dialog button[value="save"]');
+    await page.waitForFunction(() => !document.querySelector("dialog"), null, { timeout: 2000 });
+    assert.match(await page.textContent(".countdown"), /Test on/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

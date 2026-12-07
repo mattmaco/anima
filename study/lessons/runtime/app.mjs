@@ -599,10 +599,11 @@ export function boot({ course, lessons }) {
       try { await navigator.clipboard.writeText(store.exportJson()); note.textContent = "Copied. Paste it into a chat with Claude."; }
       catch { note.textContent = "Copying is blocked here. Ask Claude to read your answers instead."; }
     });
-    dlg.addEventListener("close", async () => {
+    dlg.addEventListener("close", () => {
       if (dlg.returnValue === "save") {
         const f = new FormData(dlg.querySelector("form"));
-        await store.setMeta({ testDate: f.get("testDate") || null });
+        // Saved locally at once; the db copy follows when (if) the db answers.
+        store.setMeta({ testDate: f.get("testDate") || null });
       }
       dlg.remove();
       if (screen === "home") home();
