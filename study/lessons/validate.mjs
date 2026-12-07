@@ -66,6 +66,7 @@ export function validateLesson(lesson, svgText) {
   }
 
   (lesson.steps ?? []).forEach((step, i) => stepErrors(step, i, lesson, parts, errors));
+  if (lesson.rest !== undefined && !(lesson.states && lesson.rest in lesson.states)) errors.push(`rest: unknown state "${lesson.rest}"`);
 
   const ids = new Set();
   const seeId = (id, kind) => {

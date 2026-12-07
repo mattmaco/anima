@@ -117,9 +117,11 @@ export function createPlayer(host, lesson) {
   function clearBadge() { badge?.remove(); badge = null; }
 
   // The finished diagram, at rest: no step focus, pulse or flow dots (used for recall cues and answers).
+  // A lesson that ends on a mutant can name a rest state, so cues and answers use the normal diagram.
   function still() {
     clearBadge();
     render(steps.length - 1, true);
+    if (lesson.rest !== undefined) applyState(lesson.rest);
     stopFlow();
     for (const els of parts.values()) for (const el of els) el.classList.remove("lp-dim", "lp-pulse", "lp-ask");
   }

@@ -115,3 +115,9 @@ test("a predict's own state and parts are checked (they set the picture before t
   assert.match(errs, /nowhere/);
   assert.match(errs, /ghost/);
 });
+
+test("a lesson's rest state must be one of its states", () => {
+  const errs = validateLesson({ ...base, rest: "calm" }, SVG);
+  assert.ok(errs.some((e) => /rest/.test(e) && /calm/.test(e)), errs.join("\n"));
+  assert.deepEqual(validateLesson({ ...base, states: { calm: {} }, rest: "calm" }, SVG), []);
+});
