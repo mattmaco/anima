@@ -202,6 +202,23 @@ dialog.settings input, dialog.settings select {
   border: 1.5px solid var(--line); border-radius: 8px; padding: 10px; min-height: 46px;
 }
 
+/* ---------- notes ---------- */
+.mast-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.notes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.notes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.note-text { overflow-wrap: anywhere; }
+.note-about { color: var(--muted); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+dialog.note textarea { min-height: 96px; }
+/* On a phone the bar keeps Topics, the step count and Ask Claude; the figure caption still names the source. */
+@media (max-width: 480px) {
+  .lesson-bar .fig-tag { display: none; }
+  .lesson-bar .step-count { flex: 1; text-align: center; }
+}
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10; margin: 0;
+  background: var(--ink); color: var(--bg); border-radius: 10px; padding: 10px 16px; font-weight: 600;
+}
+
 /* ---------- two columns ---------- */
 @media (min-width: 960px) {
   #app { padding: 24px 28px 0; }

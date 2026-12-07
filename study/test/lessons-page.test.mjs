@@ -101,3 +101,62 @@ test("lesson smoke: watch, predict, recall, mark, resume", { skip: !playwright }
     server.close();
   }
 });
+
+test("notes: ask Claude from home and from a step; listed, cleared and kept on home", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-notes-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url);
+    const listed = () => page.$$eval("[data-notes] li", (els) => els.map((e) => e.textContent));
+
+    // From home: Enter saves the note and closes the box.
+    await page.click("[data-note]");
+    await page.waitForSelector("dialog[open] [data-note-text]");
+    await page.fill("[data-note-text]", "What is a GRAS protein?");
+    await page.press("[data-note-text]", "Enter");
+    await page.waitForSelector("dialog.note", { state: "detached" });
+    assert.equal((await listed()).length, 1);
+    assert.match((await listed())[0], /GRAS protein/);
+
+    // From a lesson step: the note says where it came from, and typing in it does not move the lesson.
+    await page.click("[data-next]");
+    await page.keyboard.press("ArrowRight");
+    const count = () => page.textContent("[data-step-count]");
+    assert.match(await count(), /\b2 of 4\b/);
+    await page.click("[data-note]");
+    await page.waitForSelector("dialog[open] [data-note-text]");
+    assert.match(await page.textContent("[data-note-about]"), /step 2/);
+    await page.focus("[data-note-text]");
+    await page.keyboard.type("why 1 then 3");
+    await page.keyboard.press("ArrowRight");
+    assert.match(await count(), /\b2 of 4\b/);
+    await page.click("[data-note-save]");
+    await page.waitForSelector("dialog.note", { state: "detached" });
+    assert.match(await count(), /\b2 of 4\b/);
+
+    // Back home: both are listed, the newest last, with where it came from.
+    await page.click("[data-home]");
+    const both = await listed();
+    assert.equal(both.length, 2);
+    assert.match(both[1], /why 1 then 3/);
+    assert.match(both[1], /step 2/);
+
+    // Clearing one keeps the other, across a reload.
+    await page.click("[data-notes] li:first-child [data-note-clear]");
+    assert.equal((await listed()).length, 1);
+    await page.reload();
+    assert.deepEqual((await listed()).map((t) => /why 1 then 3/.test(t)), [true]);
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

@@ -116,3 +116,33 @@ test("courses do not share storage", async () => {
   await createStore({ courseId: "a", storage }).setState("k", { ...emptyState(), seen: 5 });
   assert.equal(createStore({ courseId: "b", storage }).getState("k").seen, 0);
 });
+
+test("notes: saved locally, mirrored to the db, cleared, and kept across a reload", async () => {
+  const storage = fakeStorage();
+  const db = fakeDb();
+  const s = createStore({ courseId: "c", storage, db });
+  const n = await s.addNote({ text: "Why does SCR trap SHR?", topic: "shr-scr", where: "step 10", about: "SHR and SCR, step 10", seen: "SCR binds SHR" });
+  assert.equal(typeof n.id, "string");
+  assert.deepEqual(s.notes().map((x) => x.text), ["Why does SCR trap SHR?"]);
+  assert.equal(db.raw.get(`notes/${n.id}`).text, "Why does SCR trap SHR?");
+  assert.equal(db.raw.get(`notes/${n.id}`).done, false);
+  await s.addNote({ text: "  ", topic: "", where: "", about: "" });
+  assert.equal(s.notes().length, 1, "a blank note is not saved");
+
+  const again = createStore({ courseId: "c", storage });
+  assert.equal(again.notes().length, 1);
+  await s.clearNote(n.id);
+  assert.equal(s.notes().length, 0);
+  assert.equal(db.raw.get(`notes/${n.id}`).done, true);
+  assert.equal(JSON.parse(s.exportJson()).notes.length, 1, "the export keeps cleared notes");
+});
+
+test("notes: a note cleared in the db stays cleared here, and offline notes upload on attach", async () => {
+  const storage = fakeStorage();
+  const s = createStore({ courseId: "c", storage });
+  const a = await s.addNote({ text: "offline question", topic: "abce", where: "home", about: "" });
+  const db = fakeDb({ docs: { "notes/x1": { id: "x1", text: "answered elsewhere", done: true, at: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T02:00:00.000Z" } } });
+  await s.attachDb(db);
+  assert.equal(db.raw.get(`notes/${a.id}`).text, "offline question");
+  assert.deepEqual(s.notes().map((x) => x.text), ["offline question"]);
+});

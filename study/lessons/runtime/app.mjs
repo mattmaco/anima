@@ -46,11 +46,16 @@ export function boot({ course, lessons }) {
   let cleanup = () => {};
   let keyHandler = null;
   let dictation = null, dictTarget = null, dictPreview = null, dictButton = null;
+  // What the student is looking at, saved with a note so Claude knows what the question is about.
+  let here = { topic: "", where: "", about: "", seen: "" };
+  const plain = (s) => String(s ?? "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
   // The theme follows the viewer: claude.ai sets data-theme on the root, and the CSS reads it.
 
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
     keyHandler?.(e);
   });
 
@@ -59,6 +64,7 @@ export function boot({ course, lessons }) {
     keyHandler = null;
     dictTarget = null; dictPreview = null; dictButton = null;
     screen = name;
+    here = { topic: "", where: name, about: "", seen: "" };
     app.innerHTML = html;
     window.scrollTo?.(0, 0);
   }
@@ -175,17 +181,20 @@ export function boot({ course, lessons }) {
     setView(`<div class="home">
       <header class="masthead">
         <div><h1>${esc(course.title)}</h1><p class="muted">${esc(course.subtitle ?? "")}</p>${countdown}</div>
-        <button class="btn ghost small" data-settings>Settings</button>
+        <div class="mast-actions"><button class="btn ghost small" data-note>Ask Claude</button>
+        <button class="btn ghost small" data-settings>Settings</button></div>
       </header>
       ${card}
       ${due && next.kind !== "review" ? `<button class="btn ghost wide" data-review>Review ${due} due ${due === 1 ? "question" : "questions"}</button>` : ""}
       <h2 class="section">Topics</h2>
       <ul class="topics">${rows}</ul>
+      ${notesHtml()}
       ${store.pending() ? `<p class="muted small-print">${store.pending()} answers are saved on this device and will sync when your account connects.</p>` : ""}
     </div>`, "home");
     app.querySelector("[data-go]")?.addEventListener("click", (e) => openLesson(lessons.find((l) => l.id === e.currentTarget.dataset.go)));
     app.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", review));
     app.querySelector("[data-settings]").addEventListener("click", settings);
+    wireNotes();
     const thumb = app.querySelector(".thumb");
     if (thumb && (next.kind === "resume" || next.kind === "start")) {
       const preview = createPlayer(thumb, next.lesson);
@@ -202,12 +211,15 @@ export function boot({ course, lessons }) {
         <button class="btn ghost small" data-home>Topics</button>
         <span class="fig-tag">Fig ${lesson.order}. ${esc(lesson.questions.join(", "))}</span>
         <span class="step-count" data-step-count>${esc(label)}</span>
+        <button class="btn ghost small" data-note>Ask Claude</button>
       </header>
       <figure class="plate figure" data-plate><div class="figbox" data-figure></div>
         <figcaption class="source">${esc(lesson.source)}</figcaption></figure>
       <section class="panel" data-panel></section>
     </div>`, "lesson");
     app.querySelector("[data-home]").addEventListener("click", home);
+    wireNotes();
+    here = { topic: lesson.id, where: "lesson", about: lesson.title, seen: "" };
     const player = createPlayer(app.querySelector("[data-figure]"), lesson);
     cleanup = () => player.destroy();
     return { player, panel: app.querySelector("[data-panel]"), count: app.querySelector("[data-step-count]"), plate: app.querySelector("[data-plate]") };
@@ -229,6 +241,8 @@ export function boot({ course, lessons }) {
     function draw() {
       const i = player.index, s = lesson.steps[i];
       ui.count.textContent = `Step ${i + 1} of ${lesson.steps.length}`;
+      here = { topic: lesson.id, where: `step ${i + 1}`, about: `${lesson.title}, step ${i + 1}`,
+        seen: plain(player.isPredict(i) ? `${s.predict} ${s.then.say}` : s.say) };
       const last = i === lesson.steps.length - 1;
       const pred = player.isPredict(i) && !player.revealed;
       let body;
@@ -307,6 +321,7 @@ export function boot({ course, lessons }) {
     if (isPart) { plate.hidden = false; player.ask(item.cue.part, item.cue.mask ?? []); }
     else plate.hidden = true;
     const cue = kind === "discuss" ? item.ask : isPart ? item.cue.ask : item.cue;
+    here = { topic: lesson.id, where: item.id, about: `${lesson.title}: ${clip(plain(cue), 70)}`, seen: `${plain(cue)} Answer: ${plain(kind === "discuss" ? item.points.map((pt) => pt.text).join(" ") : item.answer)}` };
     const shownAt = Date.now();
     panel.innerHTML = `<div class="card">
       ${context ? `<p class="card-context">${esc(context)}</p>` : ""}
@@ -449,10 +464,12 @@ export function boot({ course, lessons }) {
     let player = null;
     setView(`<div class="lesson review">
       <header class="lesson-bar"><button class="btn ghost small" data-home>Topics</button>
-        <span class="fig-tag">Review</span><span class="step-count" data-step-count></span></header>
+        <span class="fig-tag">Review</span><span class="step-count" data-step-count></span>
+        <button class="btn ghost small" data-note>Ask Claude</button></header>
       <figure class="plate figure" data-plate><div class="figbox" data-figure></div><figcaption class="source" data-source></figcaption></figure>
       <section class="panel" data-panel></section></div>`, "review");
     app.querySelector("[data-home]").addEventListener("click", home);
+    wireNotes();
     const plate = app.querySelector("[data-plate]"), panel = app.querySelector("[data-panel]");
     cleanup = () => player?.destroy();
     const nextCard = () => {
@@ -477,6 +494,64 @@ export function boot({ course, lessons }) {
       questionCard({ panel, plate, player, it, context: it.lesson.title, onMarked: (mark) => { sitting.mark(key, mark); nextCard(); } });
     };
     nextCard();
+  }
+
+  // ---------- notes: questions for Claude to explain later ----------
+  function notesHtml() {
+    const open = store.notes();
+    if (!open.length) return "";
+    return `<h2 class="section">Questions for Claude</h2>
+      <ul class="notes" data-notes>${open.map((n) => `<li>
+        <div><p class="note-text">${esc(n.text)}</p>${n.about ? `<p class="note-about">${esc(n.about)}</p>` : ""}</div>
+        <button class="btn ghost small" data-note-clear="${esc(n.id)}" aria-label="Clear: ${esc(clip(n.text, 60))}">Clear</button></li>`).join("")}</ul>
+      <p class="muted small-print">Claude can read these. In a chat, ask Claude to explain your saved questions.</p>`;
+  }
+
+  function wireNotes() {
+    app.querySelectorAll("[data-note]").forEach((b) => b.addEventListener("click", openNote));
+    app.querySelectorAll("[data-note-clear]").forEach((b) => b.addEventListener("click", () => {
+      store.clearNote(b.dataset.noteClear);
+      if (screen === "home") home();
+    }));
+  }
+
+  function toast(text) {
+    document.querySelector(".toast")?.remove();
+    const t = document.createElement("p");
+    t.className = "toast"; t.setAttribute("role", "status"); t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  function openNote() {
+    const from = { ...here };
+    const opener = document.activeElement;
+    const dlg = document.createElement("dialog");
+    dlg.className = "settings note";
+    dlg.innerHTML = `<form method="dialog">
+      <h2>Ask Claude later</h2>
+      <p class="muted" data-note-about>${from.about ? `From ${esc(from.about)}` : "Not tied to a lesson."}</p>
+      <label class="sr" for="note-text">Your question</label>
+      <textarea id="note-text" rows="3" data-note-text placeholder="What should Claude explain in more detail?"></textarea>
+      <div class="row end"><button type="button" class="btn ghost" data-note-cancel>Cancel</button>
+        <button class="btn primary" value="save" data-note-save>Save question</button></div>
+    </form>`;
+    document.body.appendChild(dlg);
+    const ta = dlg.querySelector("textarea");
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); dlg.close("save"); } });
+    dlg.querySelector("[data-note-cancel]").addEventListener("click", () => dlg.close(""));
+    dlg.addEventListener("close", () => {
+      const text = ta.value.trim();
+      dlg.remove();
+      if (dlg.returnValue === "save" && text) {
+        store.addNote({ ...from, text });
+        toast("Saved for Claude.");
+        if (screen === "home") home();
+      }
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    });
+    dlg.showModal();
+    ta.focus();
   }
 
   // ---------- settings ----------

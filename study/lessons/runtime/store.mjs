@@ -18,6 +18,7 @@ export function createStore({ courseId, storage, db = null }) {
   let pos = read("pos", {});
   let attempts = read("attempts", []);
   let pending = read("pending", []);
+  let notes = read("notes", {});
   let remote = db;
   const chains = new Map();
 
@@ -78,6 +79,23 @@ export function createStore({ courseId, storage, db = null }) {
       write("pos", pos);
       await push(`pos/${lessonId}`, pos[lessonId]);
     },
+    // Questions the student wants Claude to explain later. Cleared notes stay in the record, marked done.
+    notes: () => Object.values(notes).filter((n) => !n.done).map(strip).sort((a, b) => (a.at < b.at ? -1 : 1)),
+    async addNote({ text, topic = "", where = "", about = "", seen = "" }) {
+      if (!String(text ?? "").trim()) return null;
+      const at = now();
+      const rec = { id: newId(), text: String(text).trim(), course: courseId, topic, where, about, seen, at, done: false, updatedAt: at };
+      notes[rec.id] = rec;
+      write("notes", notes);
+      await push(`notes/${rec.id}`, rec);
+      return strip(rec);
+    },
+    async clearNote(id) {
+      if (!notes[id]) return;
+      notes[id] = { ...notes[id], done: true, updatedAt: now() };
+      write("notes", notes);
+      await push(`notes/${id}`, notes[id]);
+    },
     async addAttempt(a) {
       const rec = { ...a, id: newId() };
       attempts.push(rec);
@@ -91,6 +109,7 @@ export function createStore({ courseId, storage, db = null }) {
       if (!remote) return;
       await pull("state", states, () => write("states", states));
       await pull("pos", pos, () => write("pos", pos));
+      await pull("notes", notes, () => write("notes", notes));
       try {
         const m = await remote.doc("meta/settings").get();
         const body = m.exists ? m.data() : null;
@@ -100,7 +119,7 @@ export function createStore({ courseId, storage, db = null }) {
       await flush();
     },
     exportJson() {
-      return JSON.stringify({ course: courseId, exportedAt: now(), states: this.allStates(), attempts }, null, 2);
+      return JSON.stringify({ course: courseId, exportedAt: now(), states: this.allStates(), attempts, notes: Object.values(notes).map(strip) }, null, 2);
     },
   };
 }
