@@ -78,7 +78,7 @@ test("fixture course validates and builds", async () => {
   assert.match(lessons[0].svg, /data-part="beta"/);
   const out = mkdtempSync(join(tmpdir(), "lessons-"));
   await buildCourse(FIXTURE, out);
-  for (const f of ["index.html", "course.js", "runtime/match.js", "runtime/text.js", "runtime/schedule.js", "style.css"]) {
+  for (const f of ["index.html", "course.js", "runtime/app.js", "runtime/player.js", "runtime/store.js", "runtime/match.js", "runtime/text.js", "runtime/schedule.js", "style.css"]) {
     assert.ok(existsSync(join(out, f)), f);
   }
   assert.doesNotMatch(readFileSync(join(out, "runtime/match.js"), "utf8"), /\.mjs["']/);

@@ -112,6 +112,14 @@ export function createPlayer(host, lesson) {
 
   function clearBadge() { badge?.remove(); badge = null; }
 
+  // The finished diagram, at rest: no step focus, pulse or flow dots (used for recall cues and answers).
+  function still() {
+    clearBadge();
+    render(steps.length - 1, true);
+    stopFlow();
+    for (const els of parts.values()) for (const el of els) el.classList.remove("lp-dim", "lp-pulse", "lp-ask");
+  }
+
   const player = {
     get index() { return index; },
     get count() { return steps.length; },
@@ -130,8 +138,7 @@ export function createPlayer(host, lesson) {
     },
     // Recall cue: show the finished diagram, dim all but one part, hide its labels and mark it "?".
     ask(part, mask = []) {
-      clearBadge();
-      render(steps.length - 1, true);
+      still();
       for (const [name, els] of parts) for (const el of els) {
         el.classList.toggle("lp-dim", name !== part);
         el.classList.toggle("lp-ask", name === part || mask.includes(name));
@@ -144,7 +151,7 @@ export function createPlayer(host, lesson) {
       badge.innerHTML = `<circle cx="${b.x + b.width / 2}" cy="${b.y + b.height / 2}" r="15"/><text x="${b.x + b.width / 2}" y="${b.y + b.height / 2 + 6}" text-anchor="middle" font-size="18">?</text>`;
       svg.appendChild(badge);
     },
-    showAll() { clearBadge(); render(steps.length - 1, true); },
+    showAll() { still(); },
     destroy() { stopFlow(); clearBadge(); },
   };
   return player;
