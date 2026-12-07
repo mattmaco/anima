@@ -35,6 +35,9 @@ test("lesson smoke: watch, predict, recall, mark, resume", { skip: !playwright }
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await page.goto(url);
 
+    // Home: the lesson thumbnail is drawn by the player, at rest.
+    assert.ok(await page.$(".thumb svg.lp"), "thumbnail goes through the player");
+
     // Watch: forward with the arrow key, back with the button.
     await page.click("[data-next]");
     const count = () => page.textContent("[data-step-count]");

@@ -85,7 +85,8 @@ export function validateLesson(lesson, svgText) {
     if (!d.ask) errors.push(`discuss ${d.id}: missing ask`);
     if (!Array.isArray(d.points) || !d.points.length) { errors.push(`discuss ${d.id}: no points`); continue; }
     d.points.forEach((pt, i) => {
-      termErrors(`discuss ${d.id} point ${i + 1}`, pt.terms, pt.text ?? "", errors);
+      // A "not on slides" point is shown for completeness but never scored, so it may carry no terms.
+      if (!(pt.tag === "not-on-slides" && pt.terms === undefined)) termErrors(`discuss ${d.id} point ${i + 1}`, pt.terms, pt.text ?? "", errors);
       tagError(`discuss ${d.id} point ${i + 1}`, pt.tag, errors);
     });
   }

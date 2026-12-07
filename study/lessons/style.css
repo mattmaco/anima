@@ -160,6 +160,7 @@ mark.hit { background: var(--good-soft); color: var(--good); border-radius: 3px;
 .points li { display: grid; grid-template-columns: 1.4em 1fr; gap: 6px; padding: 8px 10px; border-radius: 10px; }
 .points li.got { background: var(--good-soft); }
 .points li.gap { background: var(--bad-soft); }
+.points li.info { color: var(--muted); border: 1px dashed var(--line); }
 .points .got .mark-sign { color: var(--good); font-weight: 700; }
 .points .gap .mark-sign { color: var(--bad); font-weight: 700; }
 .missing { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 15px; }
@@ -221,7 +222,10 @@ svg.lp .lp-dim { opacity: .18 !important; }
 svg.lp .lp-hidden { opacity: 0 !important; }
 svg.lp .lp-ask text, svg.lp text.lp-ask { visibility: hidden; }
 svg.lp .lp-gone { display: none; }
-svg.lp .lp-pulse { animation: lp-pulse 1.3s ease-out 2; }
+/* A part fades in whenever it starts being drawn (first paint, or a mutant state swapping it in). */
+svg.lp [data-part] { animation: lp-appear .5s ease; }
+@keyframes lp-appear { from { opacity: 0; } }
+svg.lp .lp-pulse { animation: lp-appear .5s ease, lp-pulse 1.3s ease-out 2; }
 @keyframes lp-pulse {
   0% { filter: none; }
   35% { filter: drop-shadow(0 0 5px #d38a1c) drop-shadow(0 0 2px #d38a1c); }
@@ -232,7 +236,7 @@ svg.lp .lp-badge circle { fill: #9a5a0c; stroke: #fbfcfb; stroke-width: 2; }
 svg.lp .lp-badge text { fill: #ffffff; font-family: var(--sans); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
-  svg.lp [data-part] { transition: none; }
+  svg.lp [data-part] { transition: none; animation: none; }
   svg.lp .lp-pulse { animation: none; filter: drop-shadow(0 0 4px #d38a1c); }
   .dots i.now { transform: none; }
   html { scroll-behavior: auto; }

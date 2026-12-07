@@ -146,7 +146,7 @@ export function boot({ course, lessons }) {
         ? (st.pos.phase === "watch" ? `Pick up at step ${st.pos.step + 1} of ${l.steps.length}` : st.pos.phase === "recall" ? "Pick up in recall" : "Pick up at the exam question")
         : `${l.steps.length} steps, then ${l.prompts.length + l.discuss.length} questions`;
       card = `<section class="next plate">
-        <div class="thumb" aria-hidden="true">${l.svg}</div>
+        <div class="thumb" aria-hidden="true"></div>
         <div class="next-text">
           <p class="next-label">${next.kind === "resume" ? "Carry on" : "Next lesson"}</p>
           <h2>${esc(l.title)}</h2>
@@ -191,6 +191,12 @@ export function boot({ course, lessons }) {
     app.querySelector("[data-go]")?.addEventListener("click", (e) => openLesson(lessons.find((l) => l.id === e.currentTarget.dataset.go)));
     app.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", review));
     app.querySelector("[data-settings]").addEventListener("click", settings);
+    const thumb = app.querySelector(".thumb");
+    if (thumb && (next.kind === "resume" || next.kind === "start")) {
+      const preview = createPlayer(thumb, next.lesson);
+      preview.showAll();
+      cleanup = () => preview.destroy();
+    }
     app.querySelectorAll("[data-lesson]").forEach((b) => b.addEventListener("click", () => openLesson(lessons.find((l) => l.id === b.dataset.lesson))));
   }
 
@@ -335,17 +341,19 @@ export function boot({ course, lessons }) {
       player.showAll();
       let hits = [], missed = [], resultHtml;
       if (kind === "discuss") {
+        const scored = item.points.filter((pt) => pt.terms);
         const rows = item.points.map((pt) => {
+          if (!pt.terms) return `<li class="info"><span class="mark-sign" aria-hidden="true">·</span><span>${inline(pt.text)}${tagHtml(pt.tag)}</span></li>`;
           const r = matchTerms(typed, pt.terms, { ordered: pt.ordered });
           const ok = r.missed.length === 0;
           hits.push(ok); missed.push(...r.missed.map((m) => pt.terms[m][0]));
           return `<li class="${ok ? "got" : "gap"}"><span class="mark-sign">${ok ? "✓" : "✗"}</span>
             <span>${inline(pt.text)}${tagHtml(pt.tag)}${ok ? "" : `<span class="missing">${r.missed.map((m) => `<span class="miss">✗ ${esc(pt.terms[m][0])}</span>`).join(" ")}</span>`}</span></li>`;
         }).join("");
-        const all = item.points.flatMap((pt) => pt.terms);
+        const all = scored.flatMap((pt) => pt.terms);
         const spans = matchTerms(typed, all).spans;
         resultHtml = `<p class="res-label">Your answer</p><p class="yours">${typed.trim() ? highlight(typed, spans) : "<em>(nothing typed)</em>"}</p>
-          <p class="res-label">The answer script (${hits.filter(Boolean).length} of ${hits.length} points)</p><ul class="points">${rows}</ul>`;
+          <p class="res-label">The answer script (${hits.filter(Boolean).length} of ${scored.length} points)</p><ul class="points">${rows}</ul>`;
         hits = hits.map((ok, i) => (ok ? i : -1)).filter((i) => i >= 0);
       } else {
         const r = matchTerms(typed, item.terms, { ordered: item.ordered });

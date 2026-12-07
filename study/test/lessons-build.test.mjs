@@ -101,3 +101,10 @@ test("reports a cue mask naming a missing part", () => {
   const errs = validateLesson({ ...base, prompts: [{ id: "p", cue: { part: "a", ask: "?", mask: ["gone"] }, answer: "AP1", terms: [["AP1"]] }] }, SVG);
   assert.ok(errs.some((e) => e.includes("gone")), errs.join("\n"));
 });
+
+test("a not-on-slides discuss point needs no terms; other points still do", () => {
+  const ok = { ...base, discuss: [{ id: "d", ask: "Why?", points: [{ text: "Because AP1.", terms: [["AP1"]] }, { text: "The slides do not say.", tag: "not-on-slides" }] }] };
+  assert.deepEqual(validateLesson(ok, SVG), []);
+  const bad = { ...base, discuss: [{ id: "d", ask: "Why?", points: [{ text: "The slides do not say." }] }] };
+  assert.ok(validateLesson(bad, SVG).some((e) => /no terms/.test(e)));
+});
