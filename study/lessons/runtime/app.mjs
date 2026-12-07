@@ -47,12 +47,7 @@ export function boot({ course, lessons }) {
   let keyHandler = null;
   let dictation = null, dictTarget = null, dictPreview = null, dictButton = null;
 
-  function applyTheme() {
-    const t = store.getMeta().theme;
-    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
-  }
-  applyTheme();
+  // The theme follows the viewer: claude.ai sets data-theme on the root, and the CSS reads it.
 
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -486,38 +481,26 @@ export function boot({ course, lessons }) {
 
   // ---------- settings ----------
   function settings() {
-    const meta = store.getMeta();
     const dlg = document.createElement("dialog");
     dlg.className = "settings";
     dlg.innerHTML = `<form method="dialog">
       <h2>Settings</h2>
       <label>Test date <input type="date" name="testDate" value="${esc(testDate() ?? "")}"></label>
-      <label>Theme <select name="theme">
-        ${["auto", "light", "dark"].map((t) => `<option value="${t}" ${meta.theme === t ? "selected" : ""}>${t === "auto" ? "Match my device" : t === "light" ? "Light" : "Dark"}</option>`).join("")}
-      </select></label>
       <p class="muted">Your answers are saved to your account so Claude can read them and help you with weak spots. A copy stays on this device.</p>
-      <div class="row"><button type="button" class="btn ghost" data-export>Download my answers</button>
-        <button type="button" class="btn ghost" data-copy>Copy my answers</button></div>
+      <div class="row"><button type="button" class="btn ghost" data-copy>Copy my answers</button></div>
       <p class="muted" data-export-note aria-live="polite"></p>
       <div class="row end"><button class="btn primary" value="save">Save</button></div>
     </form>`;
     document.body.appendChild(dlg);
-    dlg.querySelector("[data-export]").addEventListener("click", () => {
-      const url = URL.createObjectURL(new Blob([store.exportJson()], { type: "application/json" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: `${course.id}-answers.json` });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    });
     dlg.querySelector("[data-copy]").addEventListener("click", async () => {
       const note = dlg.querySelector("[data-export-note]");
       try { await navigator.clipboard.writeText(store.exportJson()); note.textContent = "Copied. Paste it into a chat with Claude."; }
-      catch { note.textContent = "Copying is blocked here. Use Download instead."; }
+      catch { note.textContent = "Copying is blocked here. Ask Claude to read your answers instead."; }
     });
     dlg.addEventListener("close", async () => {
       if (dlg.returnValue === "save") {
         const f = new FormData(dlg.querySelector("form"));
-        await store.setMeta({ testDate: f.get("testDate") || null, theme: f.get("theme") });
-        applyTheme();
+        await store.setMeta({ testDate: f.get("testDate") || null });
       }
       dlg.remove();
       if (screen === "home") home();
