@@ -178,6 +178,7 @@ mark.hit { background: var(--good-soft); color: var(--good); border-radius: 3px;
 .tag { display: inline-block; font: 600 12px/1.6 var(--sans); border-radius: 999px; padding: 0 8px; vertical-align: 2px; margin-left: 4px; }
 .tag-worked-out { color: var(--accent); border: 1px solid var(--accent); }
 .tag-not-on-slides { color: var(--muted); border: 1px dashed var(--muted); }
+.tag-textbook { color: var(--ink); border: 1px solid var(--muted); font-weight: 700; min-width: 1.6em; text-align: center; }
 
 .marks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mark {

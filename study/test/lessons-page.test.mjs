@@ -336,3 +336,33 @@ test("settings can start a topic over: confirm first, then 0% and step 1, answer
     server.close();
   }
 });
+
+test("textbook content is marked λ, with words for screen readers, on the topic and the step", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-lambda-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url);
+    const chip = (sel) => page.$eval(sel, (el) => ({
+      shown: [...el.childNodes].filter((n) => !(n.classList?.contains("sr"))).map((n) => n.textContent).join("").trim(),
+      spoken: el.querySelector(".sr")?.textContent ?? "", title: el.getAttribute("title") ?? "",
+    }));
+    const row = await chip('[data-lesson="demo"] .tag-textbook');
+    assert.equal(row.shown, "λ");
+    assert.match(row.spoken, /textbook, not the slides/);
+    assert.match(row.title, /textbook/);
+    await page.click("[data-next]");
+    const step = await chip("[data-step-caption] .tag-textbook");
+    assert.equal(step.shown, "λ");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

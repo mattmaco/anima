@@ -12,9 +12,12 @@ const MARKS = [
   { mark: "easy", label: "Easy", key: "4" },
 ];
 const TAG_TEXT = { "worked-out": "worked out", "not-on-slides": "not on slides" };
+// Textbook content shows the student's own mark, λ, with words for screen readers and a tooltip.
+const TEXTBOOK = "from the textbook, not the slides";
 const touch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 function tagHtml(tag) {
+  if (tag === "textbook") return ` <span class="tag tag-textbook" title="λ: ${TEXTBOOK}"><span aria-hidden="true">λ</span><span class="sr">${TEXTBOOK}</span></span>`;
   return tag ? ` <span class="tag tag-${esc(tag)}">${esc(TAG_TEXT[tag] ?? tag)}</span>` : "";
 }
 
@@ -184,7 +187,7 @@ export function boot({ course, lessons }) {
       allDone += st.done; allUnits += st.units;
       const status = st.inProgress ? "In progress" : !st.started ? "New" : `${st.learned} of ${st.total} learned`;
       return `<li><button class="topic" data-lesson="${esc(l.id)}">
-        <span class="topic-title">${esc(l.title)}</span>
+        <span class="topic-title">${esc(l.title)}${tagHtml(l.tag)}</span>
         <span class="topic-meta">${esc(l.questions.join(", "))}</span>
         <span class="topic-status${st.learned === st.total && st.total ? " done" : ""}">${esc(status)}</span>
         <span class="topic-progress">${barHtml(st.percent, l.title, `data-progress="${esc(l.id)}"`)}<span class="pct">${st.percent}%</span></span>
