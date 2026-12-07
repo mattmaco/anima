@@ -192,3 +192,59 @@ test("the lesson bar stays on one line on a phone, even with the longest count",
     server.close();
   }
 });
+
+test("home shows how complete each topic is, and the course overall", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-progress-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url);
+    const bar = async (sel) => page.$eval(sel, (el) => ({
+      now: Number(el.getAttribute("aria-valuenow")), role: el.getAttribute("role"), text: el.closest("li, section")?.textContent ?? "",
+      fill: el.querySelector("span")?.style.width,
+    }));
+    const set = (key, value) => page.evaluate(([k, v]) => localStorage.setItem(`anima-lessons:demo-course:${k}`, JSON.stringify(v)), [key, value]);
+    const seen = (ids) => Object.fromEntries(ids.map((id) => [`demo.${id}`, { due: "2099-01-01", lastMark: "good", lastDay: "2026-12-07", goodDays: ["2026-12-07"], seen: 1 }]));
+
+    // New: nothing done. The demo has 4 steps and 4 questions, so each one is 12.5%.
+    let topic = await bar('[data-progress="demo"]');
+    assert.equal(topic.role, "progressbar");
+    assert.equal(topic.now, 0);
+    assert.match(topic.text, /0%/);
+    assert.equal((await bar("[data-progress-all]")).now, 0);
+
+    // Two steps watched: 2 of 8.
+    await set("pos", { demo: { phase: "watch", step: 2, updatedAt: "2026-12-07T00:00:00.000Z" } });
+    await page.reload();
+    topic = await bar('[data-progress="demo"]');
+    assert.equal(topic.now, 25);
+    assert.match(topic.text, /25%/);
+    assert.equal(topic.fill, "25%");
+
+    // Every step watched and two questions answered: 6 of 8.
+    await set("pos", { demo: { phase: "recall", step: 0, queue: ["effect", "q1"], updatedAt: "2026-12-07T00:00:00.000Z" } });
+    await set("states", seen(["sensor", "signal"]));
+    await page.reload();
+    assert.equal((await bar('[data-progress="demo"]')).now, 75);
+    assert.equal((await bar("[data-progress-all]")).now, 75);
+
+    // Everything answered: done, even if the lesson is opened again from the start.
+    await set("pos", { demo: { phase: "watch", step: 0, updatedAt: "2026-12-07T00:00:00.000Z" } });
+    await set("states", seen(["sensor", "signal", "effect", "q1"]));
+    await page.reload();
+    topic = await bar('[data-progress="demo"]');
+    assert.equal(topic.now, 100);
+    assert.match(topic.text, /100%/);
+    assert.equal((await bar("[data-progress-all]")).now, 100);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

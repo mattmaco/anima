@@ -115,7 +115,21 @@ export function boot({ course, lessons }) {
     const learned = states.filter(isLearned).length;
     const seen = states.filter((s) => s.seen > 0).length;
     const pos = store.getPos(lesson.id);
-    return { keys, learned, seen, total: keys.length, pos, inProgress: !!pos && pos.phase !== "done", started: !!pos || seen > 0 };
+    // Completeness: steps watched plus questions answered at least once. Questions come after the
+    // steps, so any answer (or a later phase) means every step was watched.
+    const steps = lesson.steps.length;
+    const watched = seen > 0 || (pos && pos.phase !== "watch") ? steps : Math.min(pos?.step ?? 0, steps);
+    const done = watched + seen, units = steps + keys.length;
+    return { keys, learned, seen, total: keys.length, pos, inProgress: !!pos && pos.phase !== "done", started: !!pos || seen > 0,
+      done, units, percent: pct(done, units) };
+  }
+
+  const pct = (done, units) => (units ? Math.round((done / units) * 100) : 0);
+  // A labelled bar; its width is set after render (CSSOM, so a strict style policy cannot block it).
+  const barHtml = (percent, label, attr) => `<span class="bar${percent === 100 ? " full" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+    aria-valuenow="${percent}" aria-label="${esc(label)}: ${percent}% done" data-pct="${percent}" ${attr}><span></span></span>`;
+  function fillBars(root) {
+    root.querySelectorAll("[data-pct]").forEach((b) => { b.firstElementChild.style.width = `${b.dataset.pct}%`; });
   }
 
   function dueKeys() {
@@ -164,15 +178,19 @@ export function boot({ course, lessons }) {
         <p class="next-label">Up next</p><h2>Nothing is due right now</h2>
         <p class="muted">Every lesson has been started. Open any topic to go through it again.</p></div></section>`;
     }
+    let allDone = 0, allUnits = 0;
     const rows = lessons.map((l) => {
       const st = lessonStatus(l);
+      allDone += st.done; allUnits += st.units;
       const status = st.inProgress ? "In progress" : !st.started ? "New" : `${st.learned} of ${st.total} learned`;
       return `<li><button class="topic" data-lesson="${esc(l.id)}">
         <span class="topic-title">${esc(l.title)}</span>
         <span class="topic-meta">${esc(l.questions.join(", "))}</span>
         <span class="topic-status${st.learned === st.total && st.total ? " done" : ""}">${esc(status)}</span>
+        <span class="topic-progress">${barHtml(st.percent, l.title, `data-progress="${esc(l.id)}"`)}<span class="pct">${st.percent}%</span></span>
       </button></li>`;
     }).join("");
+    const overall = pct(allDone, allUnits);
     const countdown = td ? (() => {
       const days = Math.round((new Date(td) - new Date(today)) / 86400000);
       if (days < 0) return "";
@@ -187,10 +205,16 @@ export function boot({ course, lessons }) {
       ${card}
       ${due && next.kind !== "review" ? `<button class="btn ghost wide" data-review>Review ${due} due ${due === 1 ? "question" : "questions"}</button>` : ""}
       <h2 class="section">Topics</h2>
+      <section class="course-progress">
+        <p class="course-progress-line"><span>All topics</span><span class="pct">${overall}%</span></p>
+        ${barHtml(overall, "All topics", "data-progress-all")}
+        <p class="muted course-progress-note">Counts steps watched and questions answered at least once.</p>
+      </section>
       <ul class="topics">${rows}</ul>
       ${notesHtml()}
       ${store.pending() ? `<p class="muted small-print">${store.pending()} answers are saved on this device and will sync when your account connects.</p>` : ""}
     </div>`, "home");
+    fillBars(app);
     app.querySelector("[data-go]")?.addEventListener("click", (e) => openLesson(lessons.find((l) => l.id === e.currentTarget.dataset.go)));
     app.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", review));
     app.querySelector("[data-settings]").addEventListener("click", settings);
@@ -452,6 +476,7 @@ export function boot({ course, lessons }) {
         : next.kind === "review" ? `<button class="btn primary" data-review>Review ${next.due} due</button>` : ""}
         <button class="btn ghost" data-home>Back to topics</button></div></div>`, "done");
     app.querySelector("[data-home]").addEventListener("click", home);
+    fillBars(app);
     app.querySelector("[data-go]")?.addEventListener("click", (e) => openLesson(lessons.find((l) => l.id === e.currentTarget.dataset.go)));
     app.querySelector("[data-review]")?.addEventListener("click", review);
   }
