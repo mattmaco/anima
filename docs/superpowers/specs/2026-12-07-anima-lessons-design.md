@@ -64,6 +64,7 @@ Sources: Höffler & Leutner (leibniz-ipn.de), Berney & Betrancourt (tecfa.unige.
 - Delivery: a private claude.ai artifact (multi-file, published from the build output). Page capabilities used: `db` (stats), `user` (identity), `dictation` (speak an answer). Each may resolve `null`; the page works without them (localStorage fallback, dictation button hidden).
 - Anima's accessibility bar: both themes, `prefers-reduced-motion` (instant changes, steps still advance by tap), full keyboard use, AA contrast, meaning never by colour alone. SVG text at least 12 px when the page is 390 px wide; tap targets at least 44 px.
 - Content fidelity: only what the drill sheets say, cited back to sheet and chunk.
+- Source: the drill sheets are a 23-page PDF the student uploaded to this session (one sheet per topic: answer scripts, diagram to draw, mutants and what-ifs, drill lines). The build step extracts it with `pdftotext -layout` into `study/local/biol3050/sheets.txt`, per `references/study.md`; lessons are written from that text. The sheets use exactly two tags, "worked out" and "not on slides".
 
 ## 5. Approaches considered
 
@@ -85,12 +86,12 @@ Drawing method (my call): diagrams are hand-drawn SVG with named parts, animated
 
 1. **Watch.** The diagram sits on top, the step caption below: one sentence of at most about 25 words, key terms in bold, the sheet's tags shown where present. Back and Next are large buttons; step dots show "4 of 9". Each step makes one visible change (parts fade in, a part moves, a domain recolours, dots flow along an arrow) and dims what the step is not about. Keyboard: Space or → next, ← back.
 2. **Predict** (inside Watch, at the sheet's mutant what-ifs). The diagram pauses on a question ("C is lost. What is in each whorl?"). The student types a guess or taps Skip; key terms light up; then the answer plays as a change of state on the diagram with one line of explanation. Predictions are logged but not scheduled.
-3. **Recall.** Prompts one at a time. The cue is either a drill line's left column ("Lose B") or the diagram with one part highlighted and labelled "?" ("Which genes are in this bar?"). The student types (or dictates) and submits, then sees the typed answer with matched terms marked ✓, the model answer with missed terms marked ✗, and four buttons: Again, Hard, Good, Easy (keys 1–4). Again sends the prompt back after three other prompts in this sitting (or to the end if fewer remain). The sitting is done when every prompt has been marked Good or Easy once.
-4. **Discuss.** The exam question itself, with a larger text box. After submit, the answer script appears as a checklist of points; each point is lit when its key terms are found in the answer. The student marks the whole answer Again to Easy.
+3. **Recall.** Prompts one at a time. The cue is either a drill line's left column ("Lose B") or the diagram with one part highlighted and labelled "?" ("Which genes are in this bar?"). The student types (or dictates) and submits, then sees the typed answer with matched terms marked ✓, the model answer with missed terms marked ✗, and four buttons: Again, Hard, Good, Easy (keys 1–4). Again sends the prompt back after three other prompts in this sitting (or to the end if fewer remain). Hard, Good and Easy count as recalled. The sitting is done when every prompt has been recalled once (retrieval to criterion); a prompt marked Again keeps coming back until it is (my call, as in Anki).
+4. **Discuss.** The exam question itself, with a larger text box. After submit, the answer script appears as a checklist of points; each point is lit when its key terms are found in the answer. The student marks the whole answer Again to Easy. Discuss items are scheduled like prompts (my call: the test asks for these answers, so they must be spaced too).
 
 A short done screen says what was learned and when the rest comes back, with one next-step button.
 
-**Review.** Due prompts across all topics, interleaved, in batches of 10, each cued with its diagram where it has one. After a batch: "One more batch" or "Done".
+**Review.** Due prompts and discuss items across all topics, interleaved, in batches of 10 with at most two discuss items per batch (my call, so a batch stays about 5 minutes), each cued with its diagram where it has one. After a batch: "One more batch" or "Done".
 
 ### 6.2 Key-term check
 
@@ -102,11 +103,13 @@ A short done screen says what was learned and when the rest comes back, with one
 
 ### 6.3 Review schedule (short horizon, test-aware)
 
-Per prompt: `due` (date), `lastMark`, `goodDays` (distinct dates marked Good or Easy), `seen`.
+Per prompt or discuss item: `due` (date), `lastMark`, `goodDays` (distinct dates whose first attempt was marked Good or Easy), `seen`.
+
+**The first attempt of the day decides** (my call): it sets `due` and whether the day counts toward `goodDays`. Later attempts that day only drive requeueing within the sitting. An item missed and then got right the same day comes back tomorrow, because the first attempt is the one that shows what was remembered.
 
 | Mark | Effect |
 |---|---|
-| Again | Back in this sitting after three other prompts; due today |
+| Again | Back in this sitting after three other prompts; due tomorrow |
 | Hard | Due tomorrow |
 | Good | Due in 2 days |
 | Easy | Due in 4 days |
@@ -144,7 +147,7 @@ export default {
     { say: "Organ identity is set by **five homeotic genes**, all **MADS box** transcription factors.", show: ["whorls"] },
     { say: "The **A class**, AP1 and AP2, acts in **whorls 1 and 2**.", show: ["barA"], focus: ["barA"] },
     { predict: "C is lost. What is in each whorl?", terms: [["sepal"], ["petal"], ["petal"], ["sepal"]], ordered: true,
-      then: { state: "ag", say: "A spreads into every whorl: **sepal, petal, petal, sepal**." }, tag: "stated" },
+      then: { state: "ag", say: "A spreads into every whorl: **sepal, petal, petal, sepal**." }, tag: "worked-out" },
   ],
   prompts: [
     { id: "a-class", cue: "A-class genes", answer: "AP1 and AP2, active in whorls 1 and 2.", terms: [["AP1", "APETALA1"], ["AP2", "APETALA2"], ["whorls 1 and 2", "whorl 1 and 2"]] },
