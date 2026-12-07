@@ -146,3 +146,28 @@ test("notes: a note cleared in the db stays cleared here, and offline notes uplo
   assert.equal(db.raw.get(`notes/${a.id}`).text, "offline question");
   assert.deepEqual(s.notes().map((x) => x.text), ["offline question"]);
 });
+
+test("reset clears marks and place, keeps answers, and is not undone by an older db copy", async () => {
+  const storage = fakeStorage();
+  const s = createStore({ courseId: "c", storage });
+  await s.setState("l.p", { ...emptyState(), seen: 3, due: "2026-12-08", goodDays: ["2026-12-07"] });
+  await s.setState("m.q", { ...emptyState(), seen: 1 });
+  await s.setPos("l", { phase: "recall", step: 0, queue: ["p"] });
+  await s.addAttempt(attempt);
+  await s.reset({ keys: ["l.p"], lessons: ["l"] });
+  assert.deepEqual(s.getState("l.p"), emptyState());
+  assert.equal(s.getPos("l"), null);
+  assert.equal(s.getState("m.q").seen, 1, "other topics are untouched");
+  assert.equal(JSON.parse(s.exportJson()).attempts.length, 1, "past answers stay");
+
+  const db = fakeDb({ docs: {
+    "state/l.p": { ...emptyState(), seen: 3, updatedAt: "2000-01-01T00:00:00Z" },
+    "pos/l": { phase: "recall", step: 0, updatedAt: "2000-01-01T00:00:00Z" },
+  } });
+  const again = createStore({ courseId: "c", storage });
+  await again.attachDb(db);
+  assert.deepEqual(again.getState("l.p"), emptyState());
+  assert.equal(again.getPos("l"), null);
+  assert.equal(db.raw.get("state/l.p").seen, 0, "the reset reaches the db");
+  assert.equal(db.raw.get("pos/l").cleared, true);
+});

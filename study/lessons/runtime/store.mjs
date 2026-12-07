@@ -61,7 +61,7 @@ export function createStore({ courseId, storage, db = null }) {
     getState: (key) => ({ ...emptyState(), ...strip(states[key]) }),
     allStates: () => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, { ...emptyState(), ...strip(v) }])),
     getMeta: () => ({ testDate: null, theme: "auto", ...strip(meta) }),
-    getPos: (lessonId) => (pos[lessonId] ? strip(pos[lessonId]) : null),
+    getPos: (lessonId) => (pos[lessonId] && !pos[lessonId].cleared ? strip(pos[lessonId]) : null),
     pending: () => pending.length,
 
     async setState(key, st) {
@@ -78,6 +78,19 @@ export function createStore({ courseId, storage, db = null }) {
       pos[lessonId] = { ...p, updatedAt: now() };
       write("pos", pos);
       await push(`pos/${lessonId}`, pos[lessonId]);
+    },
+    // Start over: marks and place go back to new. Written as newer records, not deleted, so an older
+    // db copy cannot bring them back. Attempts and notes are kept.
+    async reset({ keys = [], lessons = [] }) {
+      const at = now();
+      for (const k of keys) states[k] = { ...emptyState(), updatedAt: at };
+      for (const id of lessons) pos[id] = { cleared: true, updatedAt: at };
+      write("states", states);
+      write("pos", pos);
+      await Promise.all([
+        ...keys.map((k) => push(`state/${k}`, states[k])),
+        ...lessons.map((id) => push(`pos/${id}`, pos[id])),
+      ]);
     },
     // Questions the student wants Claude to explain later. Cleared notes stay in the record, marked done.
     notes: () => Object.values(notes).filter((n) => !n.done).map(strip).sort((a, b) => (a.at < b.at ? -1 : 1)),

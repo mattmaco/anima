@@ -279,3 +279,60 @@ test("saving settings closes the dialog even when the db never answers", { skip:
     server.close();
   }
 });
+
+test("settings can start a topic over: confirm first, then 0% and step 1, answers kept", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-reset-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url);
+    const key = (k) => `anima-lessons:demo-course:${k}`;
+    await page.evaluate((k) => {
+      localStorage.setItem(k.pos, JSON.stringify({ demo: { phase: "recall", step: 0, queue: ["effect", "q1"], updatedAt: "2026-12-07T00:00:00.000Z" } }));
+      const st = { due: "2099-01-01", lastMark: "good", lastDay: "2026-12-07", goodDays: ["2026-12-07"], seen: 1, updatedAt: "2026-12-07T00:00:00.000Z" };
+      localStorage.setItem(k.states, JSON.stringify({ "demo.sensor": st, "demo.signal": st }));
+      localStorage.setItem(k.attempts, JSON.stringify([{ id: "a1", prompt: "sensor", typed: "pancreas", mark: "good" }]));
+    }, { pos: key("pos"), states: key("states"), attempts: key("attempts") });
+    await page.reload();
+    const pctNow = () => page.$eval('[data-progress="demo"]', (el) => Number(el.getAttribute("aria-valuenow")));
+    assert.equal(await pctNow(), 75);
+
+    // Cancel changes nothing.
+    await page.click("[data-settings]");
+    await page.selectOption("[data-reset-topic]", "demo");
+    await page.click("[data-reset]");
+    assert.match(await page.textContent("[data-reset-confirm]"), /Insulin feedback/);
+    await page.click("[data-reset-no]");
+    assert.equal(await page.isHidden("[data-reset-confirm]"), true);
+    await page.click('dialog button[value="save"]');
+    await page.waitForFunction(() => !document.querySelector("dialog"));
+    assert.equal(await pctNow(), 75);
+
+    // Confirm resets the topic.
+    await page.click("[data-settings]");
+    await page.selectOption("[data-reset-topic]", "demo");
+    await page.click("[data-reset]");
+    await page.click("[data-reset-yes]");
+    await page.waitForFunction(() => !document.querySelector("dialog"));
+    assert.equal(await pctNow(), 0);
+    assert.match(await page.textContent("[data-next]"), /Start lesson/);
+    const attempts = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).length, key("attempts"));
+    assert.equal(attempts, 1, "past answers stay saved");
+
+    // The lesson opens at step 1 after a reload.
+    await page.reload();
+    assert.equal(await pctNow(), 0);
+    await page.click("[data-next]");
+    assert.match(await page.textContent("[data-step-count]"), /\b1 of 4\b/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

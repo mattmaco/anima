@@ -591,9 +591,42 @@ export function boot({ course, lessons }) {
       <p class="muted">Your answers are saved to your account so Claude can read them and help you with weak spots. A copy stays on this device.</p>
       <div class="row"><button type="button" class="btn ghost" data-copy>Copy my answers</button></div>
       <p class="muted" data-export-note aria-live="polite"></p>
+      <fieldset class="start-over">
+        <legend>Start over</legend>
+        <p class="muted">Clears your place and your marks so you can retest from step 1. Your past answers stay saved for Claude.</p>
+        <label>Topic <select data-reset-topic><option value="*">All topics</option>${lessons.map((l) => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join("")}</select></label>
+        <div class="row"><button type="button" class="btn ghost" data-reset>Start over…</button></div>
+        <div class="reset-confirm" data-reset-confirm hidden>
+          <p data-reset-q></p>
+          <div class="row"><button type="button" class="btn warn" data-reset-yes>Start over</button>
+            <button type="button" class="btn ghost" data-reset-no>Cancel</button></div>
+        </div>
+      </fieldset>
       <div class="row end"><button class="btn primary" value="save">Save</button></div>
     </form>`;
     document.body.appendChild(dlg);
+    const pick = dlg.querySelector("[data-reset-topic]"), confirmBox = dlg.querySelector("[data-reset-confirm]");
+    const chosen = () => (pick.value === "*" ? lessons : lessons.filter((l) => l.id === pick.value));
+    pick.addEventListener("change", () => { confirmBox.hidden = true; });
+    dlg.querySelector("[data-reset]").addEventListener("click", () => {
+      const one = pick.value === "*" ? null : chosen()[0];
+      dlg.querySelector("[data-reset-q]").textContent = one
+        ? `Start “${one.title}” over? Its progress goes back to 0%.`
+        : `Start all ${lessons.length} topics over? Every topic goes back to 0%, and nothing is left due for review.`;
+      confirmBox.hidden = false;
+      dlg.querySelector("[data-reset-no]").focus();
+    });
+    dlg.querySelector("[data-reset-no]").addEventListener("click", () => {
+      confirmBox.hidden = true;
+      dlg.querySelector("[data-reset]").focus();
+    });
+    dlg.querySelector("[data-reset-yes]").addEventListener("click", () => {
+      const targets = chosen();
+      const ids = new Set(targets.map((l) => l.id));
+      store.reset({ keys: items.filter((i) => ids.has(i.topic)).map((i) => i.key), lessons: [...ids] });
+      dlg.close("reset");
+      toast(targets.length === 1 ? `“${targets[0].title}” is back to step 1.` : "Every topic is back to step 1.");
+    });
     dlg.querySelector("[data-copy]").addEventListener("click", async () => {
       const note = dlg.querySelector("[data-export-note]");
       try { await navigator.clipboard.writeText(store.exportJson()); note.textContent = "Copied. Paste it into a chat with Claude."; }
