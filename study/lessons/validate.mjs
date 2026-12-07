@@ -31,14 +31,20 @@ function stepErrors(step, i, lesson, parts, errors, nested = false) {
   if (step.predict !== undefined) {
     if (nested) { errors.push(`${where}: a predict's then cannot be another predict`); return; }
     if (!step.then) { errors.push(`${where}: predict needs then`); return; }
+    partErrors(where, step, lesson, parts, errors);
     termErrors(`${where} predict`, step.terms, step.then.say ?? "", errors);
     stepErrors(step.then, i, lesson, parts, errors, true);
     return;
   }
   if (typeof step.say !== "string" || !step.say.trim()) errors.push(`${where}: missing say`);
+  partErrors(where, step, lesson, parts, errors);
+  tagError(where, step.tag, errors);
+}
+
+// Parts and state a step (or a predict, before its reveal) puts on the diagram.
+function partErrors(where, step, lesson, parts, errors) {
   for (const key of PART_LISTS) for (const p of step[key] ?? []) if (!parts.has(p)) errors.push(`${where}: ${key} names missing part "${p}"`);
   if (step.state !== undefined && !(lesson.states && step.state in lesson.states)) errors.push(`${where}: unknown state "${step.state}"`);
-  tagError(where, step.tag, errors);
 }
 
 export function validateLesson(lesson, svgText) {

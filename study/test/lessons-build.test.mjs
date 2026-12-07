@@ -108,3 +108,10 @@ test("a not-on-slides discuss point needs no terms; other points still do", () =
   const bad = { ...base, discuss: [{ id: "d", ask: "Why?", points: [{ text: "The slides do not say." }] }] };
   assert.ok(validateLesson(bad, SVG).some((e) => /no terms/.test(e)));
 });
+
+test("a predict's own state and parts are checked (they set the picture before the reveal)", () => {
+  const lesson = { ...base, steps: [{ predict: "?", state: "nowhere", show: ["ghost"], terms: [["x"]], then: { say: "x" } }] };
+  const errs = validateLesson(lesson, SVG).join("\n");
+  assert.match(errs, /nowhere/);
+  assert.match(errs, /ghost/);
+});

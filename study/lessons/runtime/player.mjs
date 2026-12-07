@@ -30,7 +30,7 @@ export function createPlayer(host, lesson) {
   const effective = (i, includeThen) => {
     const s = steps[i];
     if (!s) return null;
-    if (s.predict !== undefined) return includeThen ? s.then : null;
+    if (s.predict !== undefined) return includeThen ? s.then : s;
     return s;
   };
 
@@ -91,11 +91,15 @@ export function createPlayer(host, lesson) {
     const visible = new Set([...parts.keys()].filter((p) => !everShown.has(p)));
     let state = null;
     for (let k = 0; k <= i; k++) {
-      const s = effective(k, k < i || withThen);
-      if (!s) continue;
-      for (const p of s.show ?? []) visible.add(p);
-      for (const p of s.hide ?? []) visible.delete(p);
-      if (s.state !== undefined) state = s.state;
+      const s = steps[k];
+      // A predict's own fields set the picture before its reveal; its then is layered on top once revealed.
+      const layers = s.predict !== undefined ? [s, k < i || withThen ? s.then : null] : [s];
+      for (const l of layers) {
+        if (!l) continue;
+        for (const p of l.show ?? []) visible.add(p);
+        for (const p of l.hide ?? []) visible.delete(p);
+        if (l.state !== undefined) state = l.state;
+      }
     }
     const cur = effective(i, withThen) ?? {};
     const focus = new Set(cur.focus ?? []);
