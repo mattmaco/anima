@@ -212,7 +212,8 @@ dialog.note textarea { min-height: 96px; }
 /* On a phone the bar keeps Topics, the step count and Ask Claude; the figure caption still names the source. */
 @media (max-width: 480px) {
   .lesson-bar .fig-tag { display: none; }
-  .lesson-bar .step-count { flex: 1; text-align: center; }
+  .lesson-bar .btn { flex: none; white-space: nowrap; }
+  .lesson-bar .step-count { flex: 1; min-width: 0; text-align: center; white-space: normal; }
 }
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10; margin: 0;

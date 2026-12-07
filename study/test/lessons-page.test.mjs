@@ -160,3 +160,31 @@ test("notes: ask Claude from home and from a step; listed, cleared and kept on h
     server.close();
   }
 });
+
+test("the lesson bar stays on one line on a phone, even with the longest count", { skip: !playwright }, async () => {
+  const out = mkdtempSync(join(tmpdir(), "lessons-bar-"));
+  await buildCourse(FIXTURE, out);
+  const server = await serve(out);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await playwright.chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url);
+    await page.evaluate(() => localStorage.setItem("anima-lessons:demo-course:pos",
+      JSON.stringify({ demo: { phase: "discuss", step: 0, queue: ["q1"], updatedAt: "2026-12-07T00:00:00.000Z" } })));
+    await page.reload();
+    await page.click("[data-next]");
+    await page.waitForSelector("[data-answer]");
+    assert.match(await page.textContent("[data-step-count]"), /Exam question/);
+    const r = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      return { doc: document.documentElement.scrollWidth, note: box("[data-note]").height, home: box("[data-home]").height };
+    });
+    assert.ok(r.doc <= 360, `page is ${r.doc} px wide`);
+    assert.ok(r.note <= 48 && r.note === r.home, `Ask Claude is ${r.note} px tall, Topics ${r.home} px`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
