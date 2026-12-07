@@ -1,0 +1,106 @@
+// Progress and answers. localStorage is written first and read synchronously; the artifact db,
+// when it arrives, mirrors it so Claude can read the answers later. db errors never reach callers.
+import { emptyState } from "./schedule.mjs";
+
+const now = () => new Date().toISOString();
+const strip = (o) => { if (!o) return o; const { updatedAt, ...rest } = o; return rest; };
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export function createStore({ courseId, storage, db = null }) {
+  const prefix = `anima-lessons:${courseId}:`;
+  const read = (k, fallback) => {
+    try { const v = storage?.getItem(prefix + k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+  };
+  const write = (k, v) => { try { storage?.setItem(prefix + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
+
+  let states = read("states", {});
+  let meta = read("meta", {});
+  let pos = read("pos", {});
+  let attempts = read("attempts", []);
+  let pending = read("pending", []);
+  let remote = db;
+  const chains = new Map();
+
+  // One write at a time per document; failures are swallowed (local copy stays authoritative).
+  function push(path, body) {
+    if (!remote) return Promise.resolve(false);
+    const target = remote;
+    const prev = chains.get(path) ?? Promise.resolve();
+    const next = prev.then(() => target.doc(path).set(body)).then(() => true, () => false);
+    chains.set(path, next);
+    return next;
+  }
+
+  async function flush() {
+    if (!remote) return;
+    for (const id of [...pending]) {
+      const a = attempts.find((x) => x.id === id);
+      if (!a) { pending = pending.filter((x) => x !== id); continue; }
+      if (await push(`attempts/${id}`, a)) pending = pending.filter((x) => x !== id);
+    }
+    write("pending", pending);
+  }
+
+  async function pull(collection, local, save) {
+    let snap;
+    try { snap = await remote.collection(collection).get(); } catch { return; }
+    const seen = new Set();
+    for (const d of snap.docs) {
+      seen.add(d.id);
+      const body = d.data();
+      const mine = local[d.id];
+      if (!mine || (body?.updatedAt ?? "") > (mine.updatedAt ?? "")) local[d.id] = body;
+      else if ((mine.updatedAt ?? "") > (body?.updatedAt ?? "")) await push(`${collection}/${d.id}`, mine);
+    }
+    for (const [id, body] of Object.entries(local)) if (!seen.has(id)) await push(`${collection}/${id}`, body);
+    save();
+  }
+
+  return {
+    getState: (key) => ({ ...emptyState(), ...strip(states[key]) }),
+    allStates: () => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, { ...emptyState(), ...strip(v) }])),
+    getMeta: () => ({ testDate: null, theme: "auto", ...strip(meta) }),
+    getPos: (lessonId) => (pos[lessonId] ? strip(pos[lessonId]) : null),
+    pending: () => pending.length,
+
+    async setState(key, st) {
+      states[key] = { ...st, updatedAt: now() };
+      write("states", states);
+      await push(`state/${key}`, states[key]);
+    },
+    async setMeta(m) {
+      meta = { ...meta, ...m, updatedAt: now() };
+      write("meta", meta);
+      await push("meta/settings", meta);
+    },
+    async setPos(lessonId, p) {
+      pos[lessonId] = { ...p, updatedAt: now() };
+      write("pos", pos);
+      await push(`pos/${lessonId}`, pos[lessonId]);
+    },
+    async addAttempt(a) {
+      const rec = { ...a, id: newId() };
+      attempts.push(rec);
+      pending.push(rec.id);
+      write("attempts", attempts);
+      write("pending", pending);
+      await flush();
+    },
+    async attachDb(next) {
+      remote = next;
+      if (!remote) return;
+      await pull("state", states, () => write("states", states));
+      await pull("pos", pos, () => write("pos", pos));
+      try {
+        const m = await remote.doc("meta/settings").get();
+        const body = m.exists ? m.data() : null;
+        if (body && (body.updatedAt ?? "") > (meta.updatedAt ?? "")) { meta = body; write("meta", meta); }
+        else if (meta.updatedAt) await push("meta/settings", meta);
+      } catch { /* keep local */ }
+      await flush();
+    },
+    exportJson() {
+      return JSON.stringify({ course: courseId, exportedAt: now(), states: this.allStates(), attempts }, null, 2);
+    },
+  };
+}

@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createStore } from "../lessons/runtime/store.mjs";
+import { emptyState } from "../lessons/runtime/schedule.mjs";
+
+function fakeStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+// A stand-in for the artifact db: documents in a Map, every call async, optionally failing.
+function fakeDb({ failing = false, docs = {} } = {}) {
+  const store = new Map(Object.entries(docs));
+  const adds = [];
+  const fail = () => Promise.reject({ code: "unavailable", message: "down" });
+  const snap = (path) => ({ id: path.split("/").pop(), exists: store.has(path), data: () => store.get(path) });
+  const docRef = (path) => ({
+    path,
+    get: () => (failing ? fail() : Promise.resolve(snap(path))),
+    set: (data) => (failing ? fail() : (store.set(path, data), Promise.resolve())),
+  });
+  const db = {
+    doc: (path) => docRef(path),
+    collection: (col) => ({
+      doc: (id = `auto${adds.length}`) => docRef(`${col}/${id}`),
+      add: (data) => (failing ? fail() : (adds.push({ col, data }), Promise.resolve(docRef(`${col}/a${adds.length}`)))),
+      get: () => failing ? fail() : Promise.resolve({
+        docs: [...store.keys()].filter((p) => p.startsWith(`${col}/`) && p.split("/").length === 2).map(snap),
+      }),
+    }),
+    added: (col) => adds.filter((a) => a.col === col),
+    raw: store,
+  };
+  return db;
+}
+
+const attempt = { at: "2026-12-06T20:40:00.000Z", course: "c", topic: "abce", prompt: "a-class", kind: "recall", typed: "AP1", hits: [0], missed: [1], mark: "good", ms: 4200, sitting: "s1" };
+
+test("works with no db", async () => {
+  const s = createStore({ courseId: "c", storage: fakeStorage() });
+  await s.setState("l.p", { ...emptyState(), seen: 1 });
+  assert.equal(s.getState("l.p").seen, 1);
+  assert.deepEqual(s.getState("l.q"), emptyState());
+  await s.addAttempt(attempt);
+  assert.equal(s.pending(), 1);
+  const exported = JSON.parse(s.exportJson());
+  assert.equal(exported.attempts.length, 1);
+  assert.equal(exported.states["l.p"].seen, 1);
+});
+
+test("db failures never reach the caller and attempts stay pending", async () => {
+  const s = createStore({ courseId: "c", storage: fakeStorage(), db: fakeDb({ failing: true }) });
+  await s.addAttempt(attempt);
+  await s.setState("l.p", emptyState());
+  await s.setMeta({ testDate: "2026-12-08" });
+  assert.equal(s.pending(), 1);
+  assert.equal(s.getMeta().testDate, "2026-12-08");
+});
+
+test("attachDb uploads pending attempts and pulls newer states", async () => {
+  const db = fakeDb({ docs: { "state/l.q": { ...emptyState(), seen: 4, updatedAt: "2099-01-01T00:00:00Z" } } });
+  const s = createStore({ courseId: "c", storage: fakeStorage() });
+  await s.addAttempt(attempt);
+  await s.attachDb(db);
+  assert.equal(s.pending(), 0);
+  const uploaded = [...db.raw.entries()].filter(([k]) => k.startsWith("attempts/"));
+  assert.equal(uploaded.length, 1);
+  assert.equal(uploaded[0][1].prompt, "a-class");
+  assert.equal(s.getState("l.q").seen, 4);
+});
+
+test("local state newer than db is kept and pushed", async () => {
+  const db = fakeDb({ docs: { "state/l.p": { ...emptyState(), seen: 1, updatedAt: "2000-01-01T00:00:00Z" } } });
+  const s = createStore({ courseId: "c", storage: fakeStorage() });
+  await s.setState("l.p", { ...emptyState(), seen: 3 });
+  await s.attachDb(db);
+  assert.equal(s.getState("l.p").seen, 3);
+  assert.equal(db.raw.get("state/l.p").seen, 3);
+});
+
+test("writes after attachDb go to the db", async () => {
+  const db = fakeDb();
+  const s = createStore({ courseId: "c", storage: fakeStorage() });
+  await s.attachDb(db);
+  await s.setState("l.p", { ...emptyState(), seen: 2 });
+  await s.setPos("abce", { phase: "recall", step: 0, queue: ["a"] });
+  await s.addAttempt(attempt);
+  assert.equal(db.raw.get("state/l.p").seen, 2);
+  assert.equal(db.raw.get("pos/abce").phase, "recall");
+  assert.equal([...db.raw.keys()].filter((k) => k.startsWith("attempts/")).length, 1);
+  assert.equal(s.pending(), 0);
+});
+
+test("a retried upload does not duplicate an attempt", async () => {
+  const db = fakeDb();
+  const s = createStore({ courseId: "c", storage: fakeStorage() });
+  await s.addAttempt(attempt);
+  await s.attachDb(db);
+  await s.attachDb(db);
+  assert.equal([...db.raw.keys()].filter((k) => k.startsWith("attempts/")).length, 1);
+});
+
+test("state survives a new store on the same storage (reload)", async () => {
+  const storage = fakeStorage();
+  const a = createStore({ courseId: "c", storage });
+  await a.setPos("abce", { phase: "recall", step: 3, queue: ["x", "y"] });
+  await a.setState("abce.x", { ...emptyState(), seen: 1 });
+  const b = createStore({ courseId: "c", storage });
+  assert.deepEqual(b.getPos("abce"), { phase: "recall", step: 3, queue: ["x", "y"] });
+  assert.equal(b.getState("abce.x").seen, 1);
+  assert.equal(b.getPos("other"), null);
+});
+
+test("courses do not share storage", async () => {
+  const storage = fakeStorage();
+  await createStore({ courseId: "a", storage }).setState("k", { ...emptyState(), seen: 5 });
+  assert.equal(createStore({ courseId: "b", storage }).getState("k").seen, 0);
+});
