@@ -73,6 +73,7 @@ export function validateLesson(lesson, svgText) {
     if (p.cue && typeof p.cue === "object") {
       if (!parts.has(p.cue.part)) errors.push(`prompt ${p.id}: cue names missing part "${p.cue.part}"`);
       if (!p.cue.ask) errors.push(`prompt ${p.id}: cue needs ask`);
+      for (const m of p.cue.mask ?? []) if (!parts.has(m)) errors.push(`prompt ${p.id}: cue mask names missing part "${m}"`);
     } else if (typeof p.cue !== "string" || !p.cue) errors.push(`prompt ${p.id}: missing cue`);
     if (typeof p.answer !== "string") errors.push(`prompt ${p.id}: missing answer`);
     termErrors(`prompt ${p.id}`, p.terms, p.answer ?? "", errors);

@@ -96,3 +96,8 @@ test("build writes nothing on error", async () => {
   await assert.rejects(buildCourse(dir, out), /bloood/);
   assert.equal(existsSync(out), false);
 });
+
+test("reports a cue mask naming a missing part", () => {
+  const errs = validateLesson({ ...base, prompts: [{ id: "p", cue: { part: "a", ask: "?", mask: ["gone"] }, answer: "AP1", terms: [["AP1"]] }] }, SVG);
+  assert.ok(errs.some((e) => e.includes("gone")), errs.join("\n"));
+});
