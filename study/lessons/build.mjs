@@ -44,7 +44,8 @@ export async function buildCourse(dir, outDir) {
   if (existsSync(css)) copyFileSync(css, join(outDir, "style.css"));
   const data = { course, lessons: lessons.map(({ folder, ...l }) => l) };
   writeFileSync(join(outDir, "course.js"), `export default ${JSON.stringify(data)};\n`);
-  const html = readFileSync(join(HERE, "index.template.html"), "utf8").replaceAll("{{title}}", esc(course.title));
+  const search = `${course.title}: diagram lessons for studying. Each topic's diagram builds step by step with one sentence per step and predictions to type, then questions you answer from memory and mark Again, Hard, Good or Easy. Missed questions come back in spaced review batches before the test date.`;
+  const html = readFileSync(join(HERE, "index.template.html"), "utf8").replaceAll("{{title}}", esc(course.title)).replaceAll("{{search}}", esc(search));
   writeFileSync(join(outDir, "index.html"), html);
 }
 
