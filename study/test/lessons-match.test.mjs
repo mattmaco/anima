@@ -61,3 +61,12 @@ test("highlight escapes and aligns with the original text", () => {
 test("accents and Greek letters", () => {
   assert.deepEqual(matchTerms("Gαs coupling, café", [["gαs"], ["cafe"]]).hits, [0, 1]);
 });
+
+test("normalize folds superscripts and subscripts", () => {
+  assert.equal(normalize("h² = VA/VP").norm, "h2 va vp");
+  assert.deepEqual(matchTerms("h2 times S", [["h²"]]).hits, [0]);
+  assert.deepEqual(matchTerms("h² times S", [["h2"]]).hits, [0]);
+  assert.deepEqual(matchTerms("p₁ rises", [["p1"]]).hits, [0]);
+  const r = matchTerms("h² x", [["h2"]]);
+  assert.equal(highlight("h² x", r.spans).startsWith('<mark class="hit">h²</mark>'), true);
+});

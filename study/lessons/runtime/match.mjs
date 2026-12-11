@@ -4,14 +4,14 @@ import { esc } from "./text.mjs";
 const WORD = /[\p{L}\p{N}]/u;
 const MARK = /\p{M}/u;
 
-// Lowercase, drop accents, turn everything but letters and digits into single spaces.
+// Lowercase, drop accents, fold superscripts and subscripts (NFKD: h² = h2), turn everything but letters and digits into single spaces.
 // map[i] is the index in the original text of norm[i].
 export function normalize(text) {
   const src = String(text ?? "");
   let norm = "";
   const map = [];
   for (let i = 0; i < src.length; i++) {
-    for (const ch of src[i].toLowerCase().normalize("NFD")) {
+    for (const ch of src[i].toLowerCase().normalize("NFKD")) {
       if (MARK.test(ch)) continue;
       if (WORD.test(ch)) { norm += ch; map.push(i); }
       else if (norm.length && norm[norm.length - 1] !== " ") { norm += " "; map.push(i); }
